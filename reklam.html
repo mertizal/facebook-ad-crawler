@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reklam Spider</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input[type="url"], input[type="text"] {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="url"]:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #4472C4;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #4472C4;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #365a9e;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .divider {
+            height: 2px;
+            background: #e0e0e0;
+            margin: 40px 0;
+        }
+
+        .result-section {
+            text-align: center;
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .status.loading {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .download-btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #28a745;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+
+        .download-btn:hover {
+            background: #218838;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Reklam Scraper</h1>
+        
+        <div class="input-group">
+            <label for="urlInput">Reklam Sayfası URL'si</label>
+            <input 
+                type="url" 
+                id="urlInput" 
+                placeholder="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=NL&is_targeted_country=false&media_type=all&q=iphone&search_type=keyword_unordered&source=fb-logo" 
+                required
+            >
+        </div>
+
+        <!-- YENİ: API Erişim Token'ı Alanı -->
+        <div class="input-group">
+            <label for="tokenInput">API Erişim Token'ı</label>
+            <input 
+                type="text" 
+                id="tokenInput" 
+                placeholder="Buraya özel token'ınızı girin" 
+            >
+        </div>
+        
+        <button id="scrapeBtn" onclick="startScraping()">
+            Reklamları Getir
+        </button>
+
+        <div class="divider"></div>
+
+        <div class="result-section">
+            <div id="statusMsg" class="hidden"></div>
+            <div id="downloadSection" class="hidden">
+                <p style="margin-bottom: 15px; color: #555;">Excel dosyanız hazır!</p>
+                <a id="downloadLink" class="download-btn" download>
+                    📥 Excel Dosyasını İndir
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000/run';
+
+        async function startScraping() {
+            const urlInput = document.getElementById('urlInput');
+            const tokenInput = document.getElementById('tokenInput'); // Token input'u yakala
+            const scrapeBtn = document.getElementById('scrapeBtn');
+            const statusMsg = document.getElementById('statusMsg');
+            const downloadSection = document.getElementById('downloadSection');
+
+            const url = urlInput.value.trim();
+            const token = tokenInput.value.trim(); // Token değerini al
+
+            if (!url) {
+                showStatus('Lütfen bir URL girin!', 'error');
+                return;
+            }
+
+            // UI güncelle
+            scrapeBtn.disabled = true;
+            scrapeBtn.innerHTML = '<span class="spinner"></span> İşleniyor...';
+            downloadSection.classList.add('hidden');
+            showStatus('Reklamlar toplanıyor, lütfen bekleyin...', 'loading');
+
+            try {
+                const payload = {
+                    url: url,
+                    token: token, // Token'ı payload'a ekle
+                    headless: true
+                };
+
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP hatası: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log("Received data:", data);
+
+                if (data.status === 'ok') {
+                    showStatus(`✅ Başarılı! ${data.found_cards} adet reklam bulundu.`, 'success');
+                    
+                    console.log("downloadExcel çağrılıyor:", data.saved_file);
+                    downloadExcel(data.saved_file);
+                } else if (data.error && data.error.includes("Selenium hata")) {
+                    showStatus(`❌ Selenium Hatası: ${data.error.split(' - ')[1] || data.error}`, 'error');
+                } else {
+                    throw new Error(data.error || 'Beklenmeyen yanıt');
+                }
+
+            } catch (error) {
+                showStatus(`❌ Hata: ${error.message}`, 'error');
+            } finally {
+                scrapeBtn.disabled = false;
+                scrapeBtn.innerHTML = 'Reklamları Getir';
+            }
+        }
+
+       async function downloadExcel(filename) {
+            console.log("downloadExcel başladı:", filename);
+
+            const downloadSection = document.getElementById('downloadSection');
+            const downloadLink = document.getElementById('downloadLink');
+
+            try {
+                // Lokal çalıştığı varsayımıyla API_URL'nin hostunu kullanıyoruz
+                const host = API_URL.substring(0, API_URL.lastIndexOf('/')); 
+                const response = await fetch(`${host}/download/${filename}`);
+                
+                if (!response.ok) {
+                    // Sunucudan indirme başarısız olursa uyarı mesajını ayarla
+                    downloadLink.textContent = `📥 ${filename} dosyasını indirin`;
+                    downloadLink.href = '#';
+                    downloadLink.onclick = (e) => {
+                        e.preventDefault();
+                        alert(`Dosya sunucuda hazır: ${filename}\nLütfen sunucu klasöründen manuel olarak indirin.`);
+                    };
+                } else {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+
+                    // Linki otomatik indirilebilir yap
+                    downloadLink.href = url;
+                    downloadLink.download = filename;
+                }
+
+                downloadSection.classList.remove('hidden');
+
+            } catch (error) {
+                downloadLink.textContent = `📥 ${filename}`;
+                downloadLink.href = '#';
+                downloadLink.onclick = (e) => {
+                    e.preventDefault();
+                    alert(`Dosya sunucuda hazır: ${filename}\nLütfen sunucu klasöründen manuel olarak indirin.`);
+                };
+                downloadSection.classList.remove('hidden');
+            }
+        }
+
+
+        function showStatus(message, type) {
+            const statusMsg = document.getElementById('statusMsg');
+            statusMsg.textContent = message;
+            statusMsg.className = `status ${type}`;
+            statusMsg.classList.remove('hidden');
+        }
+
+        // Enter tuşu ile de çalışsın
+        document.getElementById('urlInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                startScraping();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+openpyxl 
+flask
+Flask-Cors
+selenium 
+chromedriver-autoinstaller
+python-dotenv

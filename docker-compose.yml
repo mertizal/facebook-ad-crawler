@@ -1,0 +1,30 @@
+version: "3.9"
+
+services:
+  backend:
+    build: .
+    container_name: backend
+    environment:  
+      - CHROMEDRIVER_PATH=/usr/bin/chromedriver
+    # restart: unless-stopped
+    volumes:
+      - ./:/app
+    ports:
+      - "8000:8000"
+    networks:
+      - scraper_network
+    # command: bash -lc " apt update && apt install -y --no-install-recommends  chromium  chromium-driver && pip3 install -r /app/requirements.txt && cd /app && python3 -u test_reklam.py || true && tail -f /dev/null"
+
+  frontend:
+    image: nginx:latest
+    container_name: frontend
+    ports:
+      - "5003:80"
+    volumes:
+      - ./reklam.html:/usr/share/nginx/html/index.html:ro
+    networks:
+      - scraper_network
+
+networks:
+  scraper_network:
+    driver: bridge

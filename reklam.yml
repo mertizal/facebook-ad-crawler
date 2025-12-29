@@ -1,0 +1,12 @@
+ABreklam:
+    css: null
+    xpath: '//div[contains(concat(" ",normalize-space(@class)," ")," xexx8yu ")][contains(concat(" ",normalize-space(@class)," ")," x64bnmy ")]'
+    type: Text
+    children:
+        Konumchild:
+            css: null
+            xpath: '//div[contains(concat(" ",normalize-space(@class)," ")," x78zum5 ")][contains(concat(" ",normalize-space(@class)," ")," x193iq5w ")][contains(concat(" ",normalize-space(@class)," ")," xh8yej3 ")]'
+            type: Text
+
+
+
